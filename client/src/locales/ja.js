@@ -6,6 +6,7 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
+    restocking: '再発注',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
   },
@@ -112,6 +113,8 @@ export default {
     onTimeDelivery: '定時配達',
     itemsCount: '{count}件',
     quantity: '数量',
+    submittedOrders: '発注済み再発注',
+    noSubmittedOrders: 'まだ再発注は行われていません。',
     table: {
       orderNumber: '注文番号',
       orderId: '注文ID',
@@ -125,7 +128,13 @@ export default {
       totalValue: '合計金額',
       status: 'ステータス',
       expectedDelivery: '予定配達日',
-      actualDelivery: '実際の配達日'
+      actualDelivery: '実際の配達日',
+      item: '品目',
+      sku: 'SKU',
+      quantity: '数量',
+      unitCost: '単価',
+      estimatedTotal: '概算合計',
+      leadTime: '配達リードタイム'
     }
   },
 
@@ -188,6 +197,32 @@ export default {
     }
   },
 
+  // Restocking
+  restocking: {
+    title: '再発注',
+    description: '予算を設定すると、需要予測に基づいた再発注の推奨品目が表示されます',
+    budgetLabel: '利用可能な予算',
+    totalCost: '合計コスト',
+    remainingBudget: '残り予算',
+    recommendedItems: '推奨品目',
+    table: {
+      item: '品目',
+      sku: 'SKU',
+      trend: 'トレンド',
+      currentStock: '現在の在庫',
+      reorderPoint: '再注文点',
+      recommendedQty: '推奨数量',
+      unitCost: '単価',
+      estimatedCost: '概算コスト',
+      priority: '優先度'
+    },
+    noRecommendations: 'この予算では再発注が必要な品目はありません。予算を増やしてみてください。',
+    placeOrder: '発注する',
+    placingOrder: '発注中...',
+    startNewRestock: '新しい再発注を開始',
+    orderConfirmation: '発注が完了しました — {count}件の品目が送信されました。注文タブでご確認ください。'
+  },
+
   // Filters
   filters: {
     timePeriod: '期間',
@@ -204,6 +239,7 @@ export default {
     shipped: '出荷済み',
     processing: '処理中',
     backordered: 'バックオーダー',
+    submitted: '発注済み',
     inStock: '在庫あり',
     lowStock: '在庫僅少',
     adequate: '適量'
