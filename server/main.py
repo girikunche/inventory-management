@@ -1,3 +1,5 @@
+import uuid
+from datetime import date, timedelta
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
@@ -5,6 +7,9 @@ from pydantic import BaseModel
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
 
 app = FastAPI(title="Factory Inventory Management System")
+
+# Fixed lead time (days) applied to every restocking order placed via the Restocking tab
+RESTOCK_LEAD_TIME_DAYS = 7
 
 # Quarter mapping for date filtering
 QUARTER_MAP = {
@@ -45,6 +50,71 @@ def apply_filters(items: list, warehouse: Optional[str] = None, category: Option
         filtered = [item for item in filtered if item.get('status', '').lower() == status.lower()]
 
     return filtered
+
+def compute_restock_recommendations(budget: float):
+    """Rank demand-forecast items by restocking urgency and fit as many as possible within budget"""
+    candidates = []
+    for f in demand_forecasts:
+        demand_gap = max(0, f['forecasted_demand'] - f['current_demand'])
+        stock_gap = max(0, f['reorder_point'] - f['quantity_on_hand'])
+        recommended_quantity = demand_gap + stock_gap
+        if recommended_quantity <= 0:
+            continue
+
+        low_stock = f['quantity_on_hand'] <= f['reorder_point']
+        increasing = f['trend'] == 'increasing'
+        if low_stock and increasing:
+            tier, priority = 0, 'high'
+        elif low_stock:
+            tier, priority = 1, 'medium'
+        elif increasing:
+            tier, priority = 2, 'medium'
+        else:
+            tier, priority = 3, 'low'
+
+        candidates.append({
+            'item_sku': f['item_sku'],
+            'item_name': f['item_name'],
+            'trend': f['trend'],
+            'current_demand': f['current_demand'],
+            'forecasted_demand': f['forecasted_demand'],
+            'quantity_on_hand': f['quantity_on_hand'],
+            'reorder_point': f['reorder_point'],
+            'unit_cost': f['unit_cost'],
+            'recommended_quantity': recommended_quantity,
+            'tier': tier,
+            'stock_gap': stock_gap,
+            'priority': priority
+        })
+
+    candidates.sort(key=lambda c: (c['tier'], -c['stock_gap']))
+
+    items = []
+    remaining_budget = budget
+    for c in candidates:
+        if remaining_budget <= 0:
+            break
+        affordable_quantity = min(c['recommended_quantity'], int(remaining_budget // c['unit_cost']))
+        if affordable_quantity <= 0:
+            continue
+        estimated_cost = round(affordable_quantity * c['unit_cost'], 2)
+        items.append({
+            'item_sku': c['item_sku'],
+            'item_name': c['item_name'],
+            'trend': c['trend'],
+            'current_demand': c['current_demand'],
+            'forecasted_demand': c['forecasted_demand'],
+            'quantity_on_hand': c['quantity_on_hand'],
+            'reorder_point': c['reorder_point'],
+            'unit_cost': c['unit_cost'],
+            'recommended_quantity': affordable_quantity,
+            'estimated_cost': estimated_cost,
+            'priority': c['priority']
+        })
+        remaining_budget -= estimated_cost
+
+    total_cost = round(budget - remaining_budget, 2)
+    return items, total_cost, round(remaining_budget, 2)
 
 # CORS middleware
 app.add_middleware(
@@ -89,6 +159,9 @@ class DemandForecast(BaseModel):
     forecasted_demand: int
     trend: str
     period: str
+    unit_cost: float
+    quantity_on_hand: int
+    reorder_point: int
 
 class BacklogItem(BaseModel):
     id: str
@@ -103,11 +176,14 @@ class BacklogItem(BaseModel):
 
 class PurchaseOrder(BaseModel):
     id: str
-    backlog_item_id: str
+    backlog_item_id: Optional[str] = None
+    item_sku: Optional[str] = None
+    item_name: Optional[str] = None
     supplier_name: str
     quantity: int
     unit_cost: float
     expected_delivery_date: str
+    lead_time_days: Optional[int] = None
     status: str
     created_date: str
     notes: Optional[str] = None
@@ -119,6 +195,35 @@ class CreatePurchaseOrderRequest(BaseModel):
     unit_cost: float
     expected_delivery_date: str
     notes: Optional[str] = None
+
+class RestockRecommendationItem(BaseModel):
+    item_sku: str
+    item_name: str
+    trend: str
+    current_demand: int
+    forecasted_demand: int
+    quantity_on_hand: int
+    reorder_point: int
+    unit_cost: float
+    recommended_quantity: int
+    estimated_cost: float
+    priority: str
+
+class RestockRecommendationsResponse(BaseModel):
+    budget: float
+    total_cost: float
+    remaining_budget: float
+    items: List[RestockRecommendationItem]
+
+class PlaceRestockOrderItem(BaseModel):
+    item_sku: str
+    item_name: str
+    quantity: int
+    unit_cost: float
+
+class PlaceRestockOrderRequest(BaseModel):
+    budget: float
+    items: List[PlaceRestockOrderItem]
 
 # API endpoints
 @app.get("/")
@@ -303,6 +408,47 @@ def get_monthly_trends():
     result = list(months.values())
     result.sort(key=lambda x: x['month'])
     return result
+
+@app.get("/api/restocking/recommendations", response_model=RestockRecommendationsResponse)
+def get_restock_recommendations(budget: float):
+    """Recommend items to restock from demand forecasts, ranked by urgency and fit to budget"""
+    items, total_cost, remaining_budget = compute_restock_recommendations(budget)
+    return {
+        "budget": budget,
+        "total_cost": total_cost,
+        "remaining_budget": remaining_budget,
+        "items": items
+    }
+
+@app.post("/api/restocking/orders", response_model=List[PurchaseOrder])
+def create_restock_order(request: PlaceRestockOrderRequest):
+    """Submit a restocking order for the given items, appending them to purchase orders"""
+    today = date.today()
+    expected_delivery = today + timedelta(days=RESTOCK_LEAD_TIME_DAYS)
+    created = []
+    for item in request.items:
+        po = {
+            "id": str(uuid.uuid4()),
+            "backlog_item_id": None,
+            "item_sku": item.item_sku,
+            "item_name": item.item_name,
+            "supplier_name": "Auto-Restock Supplier",
+            "quantity": item.quantity,
+            "unit_cost": item.unit_cost,
+            "expected_delivery_date": expected_delivery.isoformat(),
+            "lead_time_days": RESTOCK_LEAD_TIME_DAYS,
+            "status": "Submitted",
+            "created_date": today.isoformat(),
+            "notes": f"Restocking order placed with ${request.budget:.2f} budget"
+        }
+        purchase_orders.append(po)
+        created.append(po)
+    return created
+
+@app.get("/api/purchase-orders", response_model=List[PurchaseOrder])
+def get_purchase_orders():
+    """Get all purchase orders, including those placed via the Restocking tab"""
+    return purchase_orders
 
 if __name__ == "__main__":
     import uvicorn

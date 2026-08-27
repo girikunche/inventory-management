@@ -6,6 +6,7 @@ export default {
     orders: 'Orders',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
+    restocking: 'Restocking',
     companyName: 'Catalyst Components',
     subtitle: 'Inventory Management System'
   },
@@ -112,6 +113,8 @@ export default {
     onTimeDelivery: 'On-Time Delivery',
     itemsCount: '{count} items',
     quantity: 'Qty',
+    submittedOrders: 'Submitted Orders',
+    noSubmittedOrders: 'No restocking orders submitted yet.',
     table: {
       orderNumber: 'Order Number',
       orderId: 'Order ID',
@@ -125,7 +128,13 @@ export default {
       totalValue: 'Total Value',
       status: 'Status',
       expectedDelivery: 'Expected Delivery',
-      actualDelivery: 'Actual Delivery'
+      actualDelivery: 'Actual Delivery',
+      item: 'Item',
+      sku: 'SKU',
+      quantity: 'Quantity',
+      unitCost: 'Unit Cost',
+      estimatedTotal: 'Est. Total',
+      leadTime: 'Delivery Lead Time'
     }
   },
 
@@ -188,6 +197,32 @@ export default {
     }
   },
 
+  // Restocking
+  restocking: {
+    title: 'Restocking',
+    description: 'Set a budget and get automatic restock recommendations from demand forecasts',
+    budgetLabel: 'Available Budget',
+    totalCost: 'Total Cost',
+    remainingBudget: 'Remaining Budget',
+    recommendedItems: 'Recommended Items',
+    table: {
+      item: 'Item',
+      sku: 'SKU',
+      trend: 'Trend',
+      currentStock: 'Current Stock',
+      reorderPoint: 'Reorder Point',
+      recommendedQty: 'Recommended Qty',
+      unitCost: 'Unit Cost',
+      estimatedCost: 'Est. Cost',
+      priority: 'Priority'
+    },
+    noRecommendations: 'No items need restocking at this budget. Try increasing it.',
+    placeOrder: 'Place Order',
+    placingOrder: 'Placing Order...',
+    startNewRestock: 'Start New Restock',
+    orderConfirmation: 'Order placed — {count} items submitted. View them in the Orders tab.'
+  },
+
   // Filters
   filters: {
     timePeriod: 'Time Period',
@@ -204,6 +239,7 @@ export default {
     shipped: 'Shipped',
     processing: 'Processing',
     backordered: 'Backordered',
+    submitted: 'Submitted',
     inStock: 'In Stock',
     lowStock: 'Low Stock',
     adequate: 'Adequate'

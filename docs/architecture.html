@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Factory Inventory Management — Architecture</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --bg:#f8fafc;
+    --surface:#ffffff;
+    --border:#e2e8f0;
+    --text:#0f172a;
+    --muted:#64748b;
+    --accent:#3b82f6;
+    --accent-soft:#eff6ff;
+    --green:#16a34a;
+    --green-soft:#f0fdf4;
+    --amber:#d97706;
+    --amber-soft:#fffbeb;
+    --purple:#7c3aed;
+    --purple-soft:#f5f3ff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:var(--sans);
+    background:var(--bg);
+    color:var(--text);
+    line-height:1.5;
+  }
+  .wrap{
+    max-width:1080px;
+    margin:0 auto;
+    padding:48px 24px 96px;
+  }
+  header{
+    margin-bottom:40px;
+  }
+  header h1{
+    font-size:1.9rem;
+    font-weight:700;
+    margin:0 0 8px;
+    letter-spacing:-0.02em;
+  }
+  header p{
+    color:var(--muted);
+    margin:0;
+    font-size:1rem;
+  }
+  .badges{
+    display:flex;
+    gap:8px;
+    margin-top:16px;
+    flex-wrap:wrap;
+  }
+  .badge{
+    font-size:0.78rem;
+    font-weight:600;
+    padding:4px 10px;
+    border-radius:999px;
+    background:var(--surface);
+    border:1px solid var(--border);
+    color:var(--muted);
+  }
+  section{
+    margin-bottom:48px;
+  }
+  h2{
+    font-size:1.15rem;
+    font-weight:700;
+    margin:0 0 16px;
+    padding-bottom:10px;
+    border-bottom:1px solid var(--border);
+  }
+  .stack-grid{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:16px;
+  }
+  .card{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:20px;
+  }
+  .card .card-label{
+    font-size:0.72rem;
+    font-weight:700;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    color:var(--muted);
+    margin-bottom:6px;
+  }
+  .card .card-title{
+    font-size:1.05rem;
+    font-weight:700;
+    margin-bottom:10px;
+  }
+  .card ul{
+    margin:0;
+    padding-left:18px;
+    color:var(--muted);
+    font-size:0.88rem;
+  }
+  .card ul li{margin-bottom:4px;}
+  .card code{
+    font-family:var(--mono);
+    font-size:0.82rem;
+    background:var(--accent-soft);
+    color:var(--accent);
+    padding:1px 6px;
+    border-radius:4px;
+  }
+
+  /* diagram */
+  .diagram{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:12px;
+    padding:32px 24px;
+    overflow-x:auto;
+  }
+  .diagram svg{ display:block; margin:0 auto; }
+  .diag-caption{
+    text-align:center;
+    color:var(--muted);
+    font-size:0.82rem;
+    margin-top:14px;
+  }
+
+  /* data flow steps */
+  .flow{
+    display:flex;
+    flex-direction:column;
+    gap:0;
+  }
+  .flow-step{
+    display:grid;
+    grid-template-columns:36px 1fr;
+    gap:16px;
+    position:relative;
+    padding-bottom:28px;
+  }
+  .flow-step:last-child{padding-bottom:0;}
+  .flow-num{
+    width:36px;
+    height:36px;
+    border-radius:50%;
+    background:var(--accent);
+    color:#fff;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-weight:700;
+    font-size:0.9rem;
+    z-index:1;
+  }
+  .flow-step:not(:last-child)::before{
+    content:"";
+    position:absolute;
+    left:17px;
+    top:36px;
+    bottom:0;
+    width:2px;
+    background:var(--border);
+  }
+  .flow-body{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:14px 18px;
+  }
+  .flow-body .flow-title{
+    font-weight:700;
+    margin-bottom:4px;
+    font-size:0.95rem;
+  }
+  .flow-body .flow-desc{
+    color:var(--muted);
+    font-size:0.86rem;
+  }
+  .flow-body code{
+    font-family:var(--mono);
+    font-size:0.82rem;
+    background:var(--bg);
+    border:1px solid var(--border);
+    padding:1px 6px;
+    border-radius:4px;
+  }
+
+  /* endpoints table */
+  table{
+    width:100%;
+    border-collapse:collapse;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:12px;
+    overflow:hidden;
+    font-size:0.86rem;
+  }
+  thead th{
+    text-align:left;
+    background:var(--bg);
+    color:var(--muted);
+    font-size:0.72rem;
+    text-transform:uppercase;
+    letter-spacing:0.05em;
+    padding:10px 16px;
+    border-bottom:1px solid var(--border);
+  }
+  tbody td{
+    padding:10px 16px;
+    border-bottom:1px solid var(--border);
+    vertical-align:top;
+  }
+  tbody tr:last-child td{border-bottom:none;}
+  .method{
+    font-family:var(--mono);
+    font-weight:700;
+    color:var(--green);
+    background:var(--green-soft);
+    padding:2px 8px;
+    border-radius:6px;
+    font-size:0.76rem;
+  }
+  .path{
+    font-family:var(--mono);
+    font-size:0.84rem;
+  }
+  .muted{color:var(--muted);}
+
+  /* views grid */
+  .views-grid{
+    display:grid;
+    grid-template-columns:repeat(3, 1fr);
+    gap:12px;
+  }
+  .view-chip{
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:12px 14px;
+    font-size:0.86rem;
+  }
+  .view-chip .vname{
+    font-weight:700;
+    font-family:var(--mono);
+    font-size:0.82rem;
+    color:var(--purple);
+  }
+  .view-chip .vpath{
+    color:var(--muted);
+    font-size:0.78rem;
+    margin-top:2px;
+  }
+
+  footer{
+    color:var(--muted);
+    font-size:0.8rem;
+    text-align:center;
+    margin-top:40px;
+  }
+
+  @media (max-width: 720px){
+    .stack-grid, .views-grid{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Factory Inventory Management System</h1>
+    <p>System architecture, tech stack, and data flow for the demo application.</p>
+    <div class="badges">
+      <span class="badge">Vue 3 + Vite</span>
+      <span class="badge">FastAPI</span>
+      <span class="badge">In-memory JSON data</span>
+      <span class="badge">No database</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>Tech Stack</h2>
+    <div class="stack-grid">
+      <div class="card">
+        <div class="card-label">Frontend</div>
+        <div class="card-title">Vue 3 + Vite</div>
+        <ul>
+          <li>Composition API throughout</li>
+          <li>Vue Router (6 top-level views)</li>
+          <li>Axios for HTTP calls</li>
+          <li>Dev server on <code>:3000</code></li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-label">Backend</div>
+        <div class="card-title">Python FastAPI</div>
+        <ul>
+          <li>Pydantic models for validation</li>
+          <li>Single-process <code>main.py</code></li>
+          <li>CORS open (demo only)</li>
+          <li>Uvicorn on <code>:8001</code></li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-label">Data</div>
+        <div class="card-title">Static JSON Files</div>
+        <ul>
+          <li>Loaded once at startup</li>
+          <li><code>server/data/*.json</code></li>
+          <li>Held in memory, no persistence</li>
+          <li>Filtered in Python per-request</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>System Architecture</h2>
+    <div class="diagram">
+      <svg viewBox="0 0 920 300" xmlns="http://www.w3.org/2000/svg" width="100%" role="img" aria-label="Architecture diagram: browser to Vue client to FastAPI server to JSON data files">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+          </marker>
+        </defs>
+
+        <!-- Browser -->
+        <rect x="20" y="110" width="150" height="80" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+        <text x="95" y="145" text-anchor="middle" font-family="ui-monospace,monospace" font-size="13" font-weight="700" fill="#334155">Browser</text>
+        <text x="95" y="164" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="11" fill="#64748b">localhost:3000</text>
+
+        <line x1="170" y1="150" x2="228" y2="150" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+        <!-- Vue client -->
+        <rect x="230" y="90" width="190" height="120" rx="10" fill="#f5f3ff" stroke="#c4b5fd" stroke-width="1.5"/>
+        <text x="325" y="118" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="13" font-weight="700" fill="#5b21b6">Vue 3 Client</text>
+        <text x="325" y="138" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#6d28d9">views/*.vue</text>
+        <text x="325" y="154" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#6d28d9">composables/</text>
+        <text x="325" y="170" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#6d28d9">api.js (axios)</text>
+        <text x="325" y="196" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="10.5" fill="#8b5cf6">Vite dev server</text>
+
+        <line x1="420" y1="150" x2="478" y2="150" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+        <text x="449" y="138" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#94a3b8">HTTP/JSON</text>
+
+        <!-- FastAPI server -->
+        <rect x="480" y="70" width="220" height="160" rx="10" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5"/>
+        <text x="590" y="98" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="13" font-weight="700" fill="#1d4ed8">FastAPI Server</text>
+        <text x="590" y="120" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#2563eb">main.py — routes</text>
+        <text x="590" y="138" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#2563eb">apply_filters()</text>
+        <text x="590" y="156" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#2563eb">Pydantic models</text>
+        <text x="590" y="174" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10.5" fill="#2563eb">mock_data.py</text>
+        <text x="590" y="216" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="10.5" fill="#3b82f6">localhost:8001</text>
+
+        <line x1="700" y1="150" x2="758" y2="150" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrow)"/>
+
+        <!-- Data files -->
+        <rect x="760" y="90" width="150" height="120" rx="10" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5"/>
+        <text x="835" y="118" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="13" font-weight="700" fill="#b45309">JSON Data</text>
+        <text x="835" y="140" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#d97706">inventory.json</text>
+        <text x="835" y="156" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#d97706">orders.json</text>
+        <text x="835" y="172" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#d97706">spending.json</text>
+        <text x="835" y="188" text-anchor="middle" font-family="ui-monospace,monospace" font-size="10" fill="#d97706">…and more</text>
+
+        <!-- return path -->
+        <path d="M590,232 C590,265 325,265 325,212" fill="none" stroke="#cbd5e1" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#arrow)"/>
+        <text x="457" y="278" text-anchor="middle" font-family="-apple-system,sans-serif" font-size="10.5" fill="#94a3b8">JSON response → reactive state → computed properties</text>
+      </svg>
+      <div class="diag-caption">Loaded once at startup into memory; every request re-filters the in-memory lists — nothing is persisted.</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Request / Data Flow</h2>
+    <div class="flow">
+      <div class="flow-step">
+        <div class="flow-num">1</div>
+        <div class="flow-body">
+          <div class="flow-title">User adjusts a filter</div>
+          <div class="flow-desc">Time Period, Warehouse, Category, or Order Status, managed by <code>composables/useFilters.js</code> and bound in <code>FilterBar.vue</code>.</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">2</div>
+        <div class="flow-body">
+          <div class="flow-title">View calls the API client</div>
+          <div class="flow-desc">A view (e.g. <code>Dashboard.vue</code>) calls a method in <code>client/src/api.js</code>, which builds query params and issues an <code>axios.get()</code> to <code>http://localhost:8001/api/...</code>.</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">3</div>
+        <div class="flow-body">
+          <div class="flow-title">FastAPI routes the request</div>
+          <div class="flow-desc"><code>server/main.py</code> matches the path, reads query params (<code>warehouse</code>, <code>category</code>, <code>status</code>, <code>month</code>).</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">4</div>
+        <div class="flow-body">
+          <div class="flow-title">In-memory filtering</div>
+          <div class="flow-desc"><code>apply_filters()</code> and <code>filter_by_month()</code> narrow the in-memory Python lists loaded from <code>server/data/*.json</code> via <code>mock_data.py</code>.</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">5</div>
+        <div class="flow-body">
+          <div class="flow-title">Pydantic validation & serialization</div>
+          <div class="flow-desc">Results are validated against a Pydantic model (<code>InventoryItem</code>, <code>Order</code>, etc.) and returned as JSON.</div>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="flow-num">6</div>
+        <div class="flow-body">
+          <div class="flow-title">Vue reactivity takes over</div>
+          <div class="flow-desc">The response is stored in a raw <code>ref</code> (e.g. <code>allOrders</code>), and <code>computed</code> properties derive the displayed totals, tables, and charts.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>API Endpoints</h2>
+    <table>
+      <thead>
+        <tr><th>Method</th><th>Path</th><th>Filters</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><span class="method">GET</span></td><td class="path">/api/inventory</td><td class="muted">warehouse, category</td></tr>
+        <tr><td><span class="method">GET</span></td><td class="path">/api/inventory/{id}</td><td class="muted">—</td></tr>
+        <tr><td><span class="method">GET</span></td><td class="path">/api/orders</td><td class="muted">warehouse, category, status, month</td></tr>
+        <tr><td><span class="method">GET</span></td><td class="path">/api/orders/{id}</td><td class="muted">—</td></tr>
+        <tr><td><span class="method">GET</span></td><td class="path">/api/demand</td><td class="muted">—</td></tr>
+        <tr><td><span class="method">GET</span></td><td class="path">/api/backlog</td><td class="muted">—</td></tr>
+        <tr><td><span class="method">GET</span></td><td class="path">/api/dashboard/summary</td><td class="muted">warehouse, category, status, month</td></tr>
+        <tr><td><span class="method">GET</span></td><td class="path">/api/spending/summary</td><td class="muted">—</td></tr>
+        <tr><td><span class="method">GET</span></td><td class="path">/api/spending/monthly</td><td class="muted">—</td></tr>
+        <tr><td><span class="method">GET</span></td><td class="path">/api/spending/categories</td><td class="muted">—</td></tr>
+        <tr><td><span class="method">GET</span></td><td class="path">/api/spending/transactions</td><td class="muted">—</td></tr>
+        <tr><td><span class="method">GET</span></td><td class="path">/api/reports/quarterly</td><td class="muted">—</td></tr>
+        <tr><td><span class="method">GET</span></td><td class="path">/api/reports/monthly-trends</td><td class="muted">—</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Frontend Views</h2>
+    <div class="views-grid">
+      <div class="view-chip"><div class="vname">Dashboard</div><div class="vpath">/</div></div>
+      <div class="view-chip"><div class="vname">Inventory</div><div class="vpath">/inventory</div></div>
+      <div class="view-chip"><div class="vname">Orders</div><div class="vpath">/orders</div></div>
+      <div class="view-chip"><div class="vname">Demand</div><div class="vpath">/demand</div></div>
+      <div class="view-chip"><div class="vname">Spending</div><div class="vpath">/spending</div></div>
+      <div class="view-chip"><div class="vname">Reports</div><div class="vpath">/reports</div></div>
+    </div>
+  </section>
+
+  <footer>
+    Demo application — in-memory data, no authentication, not production-ready.
+  </footer>
+
+</div>
+</body>
+</html>
